@@ -5,7 +5,7 @@ import javax.swing.SwingUtilities;
 import java.util.Arrays;
 
 public class SimpleNN {
-
+    //adam optimizer
     public static void main(String[] args) {
         // Define the network architecture: {input nodes, hidden nodes, ..., output nodes}
         int[] layerSizes = {16, 16, 9}; // 2 inputs, 3 hidden neurons, 1 output
