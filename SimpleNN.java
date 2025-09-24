@@ -8,15 +8,15 @@ public class SimpleNN {
     //adam optimizer
     public static void main(String[] args) {
         // Define the network architecture: {input nodes, hidden nodes, ..., output nodes}
-        int[] layerSizes = {16, 16, 9}; // 2 inputs, 3 hidden neurons, 1 output
-        NeuralNetwork nn = new NeuralNetwork(layerSizes);
+        int[] layerSizes = {16, 64, 9}; // 2 inputs, 3 hidden neurons, 1 output
+        double learningRate = 0.01;
+        NeuralNetwork nn = new NeuralNetwork(layerSizes, learningRate);
 
         System.out.println("Initial Neural Network Structure:");
         nn.printNetwork();
 
         // Train the network
-        long epochs = 10000;
-        double learningRate = 0.1;
+        long epochs = 50000;
         List<Double> epochData = new ArrayList<>();
         List<Double> accuracyData = new ArrayList<>();
         System.out.println("\nStarting training for " + epochs + " epochs with learning rate " + learningRate + "...");
@@ -42,7 +42,7 @@ public class SimpleNN {
                 nn.backpropagate(target);
 
                 // 3. Update the weights
-                nn.updateWeights(learningRate);
+                nn.updateWeights();
 
                 // Calculate total error for this epoch (Mean Squared Error)
                 for (int j = 0; j < target.length; j++) {
@@ -133,26 +133,28 @@ public class SimpleNN {
             final String id;
             Vertex<Neuron> vertex; // Made non-final to allow setting it after creation
             double activation = 0;
-            double weightedSum = 0; // The sum 'z' before activation, needed for backprop
             double delta = 0;       // The error term 'δ' for backpropagation
 
             Neuron(String id) {
                 this.id = id;
             }
-            Vertex<Neuron> getVertex() {
-                return vertex;
-            }
         }
 
-        private final GraphADT<Neuron, Double> graph;
+        private final GraphADT<Neuron, EdgeProperties> graph;
         private final List<List<Neuron>> layers;
+        private final double learningRate;
+        private final double beta1 = 0.9;
+        private final double beta2 = 0.999;
+        private final double epsilon = 1e-8;
+        private long t = 0; // Time step for Adam
 
         /**
          * Constructor to build the network from a given architecture.
          */
-        public NeuralNetwork(int[] layerSizes) {
+        public NeuralNetwork(int[] layerSizes, double learningRate) {
             this.graph = new AdjacencyMapGraph<>(true);
             this.layers = new ArrayList<>();
+            this.learningRate = learningRate;
 
             // 1. Create all neurons and add them to layers
             for (int i = 0; i < layerSizes.length; i++) {
@@ -163,7 +165,6 @@ public class SimpleNN {
                     Vertex<Neuron> vertex = graph.insertVertex(neuron);
                     neuron.vertex = vertex; // Set the vertex back on the neuron
                     currentLayer.add(neuron);
-                    
                 }
                 layers.add(currentLayer);
                 
@@ -185,12 +186,13 @@ public class SimpleNN {
                         // Don't connect bias nodes of the next layer
                         if (!toNeuron.id.endsWith("B")) {
                             double initialWeight = Math.random() * 2 - 1;
-                            graph.insertEdge(fromNeuron.vertex, toNeuron.vertex, initialWeight);
+                            graph.insertEdge(fromNeuron.vertex, toNeuron.vertex, new EdgeProperties(initialWeight));
                         }
                     }
                 }
             }
         }
+
 
         /**
          * Performs a forward pass through the network.
@@ -210,12 +212,11 @@ public class SimpleNN {
                     if (neuron.id.endsWith("B")) continue; // Skip bias nodes
 
                     double sum = 0.0;
-                    for (Edge<Double> edge : graph.incomingEdges(neuron.vertex)) {
+                    for (Edge<EdgeProperties> edge : graph.incomingEdges(neuron.vertex)) {
                         Vertex<Neuron> sourceVertex = graph.endVertices(edge)[0];
-                        sum += sourceVertex.getElement().activation * edge.getElement();
+                        sum += sourceVertex.getElement().activation * edge.getElement().weight;
                     }
-                    neuron.weightedSum = sum; // Store sum 'z'
-                    neuron.activation = sigmoid(sum);
+                    neuron.activation = sigmoid(sum); // Store sum 'z'
                 }
             }
             
@@ -230,7 +231,6 @@ public class SimpleNN {
 
         /**
          * The core of learning: calculates error and propagates it backward.
-         * This is the improved, complete version.
          */
         private void backpropagate(double[] targetValues) {
             // Step 1: Calculate delta for the output layer
@@ -247,9 +247,9 @@ public class SimpleNN {
                 for (Neuron neuron : layers.get(i)) {
                     double sumOfWeightedDeltas = 0.0;
                     // Sum the "error contribution" of this neuron to the next layer
-                    for (Edge<Double> edge : graph.outgoingEdges(neuron.vertex)) {
+                    for (Edge<EdgeProperties> edge : graph.outgoingEdges(neuron.vertex)) {
                         Vertex<Neuron> targetVertex = graph.endVertices(edge)[1];
-                        sumOfWeightedDeltas += edge.getElement() * targetVertex.getElement().delta;
+                        sumOfWeightedDeltas += edge.getElement().weight * targetVertex.getElement().delta;
                     }
                     // The delta rule for hidden layers
                     neuron.delta = sumOfWeightedDeltas * sigmoidDerivative(neuron.activation);
@@ -258,69 +258,28 @@ public class SimpleNN {
         }
 
         /**
-         * Updates all the network weights based on the calculated deltas.
+         * Updates all the network weights based on the calculated deltas using Adam optimizer.
          */
-        private void updateWeights(double learningRate) {
-            // A class to hold the information needed to update an edge.
-            class EdgeUpdate {
-                final Edge<Double> edgeToRemove;
-                final Vertex<Neuron> from;
-                final Vertex<Neuron> to;
-                final double newWeight;
-
-                EdgeUpdate(Edge<Double> edge, Vertex<Neuron> from, Vertex<Neuron> to, double newWeight) {
-                    this.edgeToRemove = edge;
-                    this.from = from;
-                    this.to = to;
-                    this.newWeight = newWeight;
-                }
-            }
-
-            List<EdgeUpdate> updates = new ArrayList<>();
+        private void updateWeights() {
+            t++; // Increment timestep
 
             for (int i = 0; i < layers.size() - 1; i++) {
                 for (Neuron fromNeuron : layers.get(i)) {
-                    for (Edge<Double> edge : graph.outgoingEdges(fromNeuron.vertex)) {
-                        Vertex<Neuron>[] endpoints = graph.endVertices(edge);
-                        Neuron toNeuron = endpoints[1].getElement();
+                    for (Edge<EdgeProperties> edge : graph.outgoingEdges(fromNeuron.vertex)) {
+                        Neuron toNeuron = graph.endVertices(edge)[1].getElement();
+                        
+                        EdgeProperties props = edge.getElement();
                         double gradient = fromNeuron.activation * toNeuron.delta;
-                        double currentWeight = edge.getElement();
-                        double newWeight = currentWeight - learningRate * gradient;
-                        updates.add(new EdgeUpdate(edge, endpoints[0], endpoints[1], newWeight));
+
+                        // Adam update
+                        props.m = beta1 * props.m + (1 - beta1) * gradient;
+                        props.v = beta2 * props.v + (1 - beta2) * Math.pow(gradient, 2);
+
+                        double m_hat = props.m / (1 - Math.pow(beta1, t));
+                        double v_hat = props.v / (1 - Math.pow(beta2, t));
+
+                        props.weight -= learningRate * m_hat / (Math.sqrt(v_hat) + epsilon);
                     }
-                }
-            }
-
-            // Now, apply all the updates safely.
-            for (EdgeUpdate update : updates) {
-                graph.removeEdge(update.edgeToRemove);
-                graph.insertEdge(update.from, update.to, update.newWeight);
-            }
-        }
-        
-        /**
-         * A complete training cycle for a given number of epochs.
-         */
-        public void train(double[][] inputs, double[][] targets, long epochs, double learningRate) {
-            for (long epoch = 0; epoch < epochs; epoch++) {
-                double epochError = 0.0;
-                for (int i = 0; i < inputs.length; i++) {
-                    // 1. Forward pass to get the output
-                    double[] output = feedForward(inputs[i]);
-
-                    // 2. Calculate error and propagate it backward
-                    backpropagate(targets[i]);
-
-                    // 3. Update the weights
-                    updateWeights(learningRate);
-                    
-                    // Calculate total error for this epoch (Mean Squared Error)
-                    for (int j = 0; j < targets[i].length; j++) {
-                        epochError += Math.pow(output[j] - targets[i][j], 2);
-                    }
-                }
-                if ((epoch + 1) % 1000 == 0) {
-                    System.out.println("Epoch: " + (epoch + 1) + ", Error: " + (epochError / inputs.length) + ", accuracy: " + (1 - epochError / inputs.length) * 100 + "%");
                 }
             }
         }
@@ -343,9 +302,9 @@ public class SimpleNN {
                 for (Neuron n : layer) {
                     System.out.print(n.id + " -> ");
                     if (graph.outgoingEdges(n.vertex).iterator().hasNext()) {
-                        for (Edge<Double> e : graph.outgoingEdges(n.vertex)) {
+                        for (Edge<EdgeProperties> e : graph.outgoingEdges(n.vertex)) {
                             Vertex<Neuron>[] ends = graph.endVertices(e);
-                            System.out.printf("%s(%.2f) ", ends[1].getElement().id, e.getElement());
+                            System.out.printf("%s(%s) ", ends[1].getElement().id, e.getElement());
                         }
                     }
                     System.out.println();
