@@ -65,6 +65,7 @@ public class GraphPlotter extends JPanel {
             if (xData.size() > 1) {
                 int x0 = i * (getWidth() - padding * 2 - labelPadding) / numXDivisions + padding + labelPadding;
                 int y0 = getHeight() - padding - labelPadding;
+                @SuppressWarnings("unused")
                 int y1 = y0 - 4;
                 g2.setColor(gridColor);
                 g2.drawLine(x0, y0, x0, padding); // vertical grid line

@@ -10,7 +10,7 @@ public class AdjacencyMapGraph<V, E> implements GraphADT<V, E> {
 
     private Map<Vertex<V>, Map<Vertex<V>, Edge<E>>> adjMap = new java.util.HashMap<>();
 
-
+    @SuppressWarnings("hiding")
     private class InnerAdjacencyMapGraph<V> implements Vertex<V> {
         private V element;
         public InnerAdjacencyMapGraph(V element) {
@@ -22,10 +22,12 @@ public class AdjacencyMapGraph<V, E> implements GraphADT<V, E> {
         public int hashCode() {
             return element.hashCode();
         }
+        @SuppressWarnings("unused")
         public void setElement(V element) {
             this.element = element;
         }
     }
+    @SuppressWarnings("hiding")
     private class InnerEdge<E> implements Edge<E> {
         private E element;
         public InnerEdge(E element) {
