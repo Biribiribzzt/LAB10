@@ -9,13 +9,13 @@ import java.util.Arrays; // Added for Arrays.toString in main for debugging if n
 public class NeuralNetworkGraphADT {
     //adam optimizer
     public static void main(String[] args) {
-        int[] layerSizes = {16, 32, 9}; // 2 inputs, 3 hidden neurons, 1 output
-        double learningRate = 0.01;
+        int[] layerSizes = {16, 64, 9}; // 2 inputs, 3 hidden neurons, 1 output
+        double learningRate = 0.001;
         NeuralNetwork nn = new NeuralNetwork(layerSizes, learningRate);
 
         System.out.println("Initial Neural Network Structure:");
         nn.printNetwork();
-
+        
         long epochs = 50000;
         List<Double> epochData = new ArrayList<>();
         List<Double> accuracyData = new ArrayList<>();
@@ -270,7 +270,8 @@ public class NeuralNetworkGraphADT {
                         Vertex<Neuron> sourceVertex = graph.endVertices(edge)[0];
                         sum += sourceVertex.getElement().activation * edge.getElement().weight;
                     }
-                    neuron.activation = sigmoid(sum); 
+                    boolean isOutputLayer = (i == layers.size() - 1);
+                    neuron.activation = isOutputLayer ? sigmoid(sum) : relu(sum); 
                 }
             }
             
@@ -306,7 +307,7 @@ public class NeuralNetworkGraphADT {
                         sumOfWeightedDeltas += edge.getElement().weight * targetVertex.getElement().delta;
                     }
                     // The delta rule for hidden layers
-                    neuron.delta = sumOfWeightedDeltas * sigmoidDerivative(neuron.activation);
+                    neuron.delta = sumOfWeightedDeltas * reluDerivative(neuron.activation);
                 }
             }
         }
@@ -349,7 +350,16 @@ public class NeuralNetworkGraphADT {
         private double sigmoidDerivative(double sigmoidActivation) {
             return sigmoidActivation * (1 - sigmoidActivation);
         }
-        
+
+        private double relu(double x) {
+            return Math.max(0, x);
+        }
+
+        private double reluDerivative(double reluActivation) {
+            // Derivative of ReLU is 1 if input was > 0, and 0 otherwise.
+            // Since reluActivation is the output of relu(x), it's > 0 only if x was > 0.
+            return reluActivation > 0 ? 1 : 0;
+        }
         public void printNetwork() {
             for (List<Neuron> layer : layers) {
                 for (Neuron n : layer) {
