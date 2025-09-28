@@ -11,7 +11,7 @@ public class Test_NeuralNetworksModel {
         String inputFile = "prediction_input.csv";
         try (PrintWriter writer = new PrintWriter(new FileWriter(inputFile))) {
             writer.println("Number1,Number2");
-            writer.println("0,10000");
+            writer.println("98,18");
         } catch (IOException e) {
             System.err.println("Error creating sample input file: " + e.getMessage());
             return;
@@ -19,8 +19,13 @@ public class Test_NeuralNetworksModel {
         System.out.println("Created sample input file: " + inputFile);
 
         // --- Step 2: Load the trained Neural Network ---
-        // Define the same network architecture used for training
-        int[] layerSizes = {16, 32, 9};
+        // Define the *exact same* network architecture used for training for correct weight loading.
+        int inputSize = 16;
+        int outputSize = 9;
+        int numHiddenLayers = 2;
+        int hiddenLayerSize = 32;
+        int[] layerSizes = NeuralNetworkGraphADT.generateLayerSizes(inputSize, outputSize, numHiddenLayers, hiddenLayerSize);
+
         String modelPrefix = "trained_model_data";
 
         System.out.println("\nLoading trained model...");

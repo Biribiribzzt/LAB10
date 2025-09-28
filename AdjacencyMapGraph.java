@@ -1,6 +1,9 @@
 import java.util.Iterator;
+import java.util.LinkedList;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Queue;
+import java.util.Set;
 
 
 public class AdjacencyMapGraph<V, E> implements GraphADT<V, E> {
@@ -224,4 +227,29 @@ public class AdjacencyMapGraph<V, E> implements GraphADT<V, E> {
         }
         return ends;
     }
+
+    public static <V, E> void dfs(GraphADT<V, E> g, Vertex<V> u, Set<Vertex<V>> known, Map<Vertex<V>, Edge<E>> forest) {
+    known.add(u); // Mark u as visited
+    }
+
+    public static <V, E> void bfs(GraphADT<V, E> g, Vertex<V> s, Set<Vertex<V>> known, Map<Vertex<V>, Edge<E>> forest) {
+    Queue<Vertex<V>> queue = new LinkedList<>();
+    known.add(s);
+    queue.add(s);
+    }
+
+    public static <V, E> Map<Vertex<V>, Edge<E>> BFS(GraphADT<V, E> g, Vertex<V> s) {
+        Set<Vertex<V>> known = new java.util.HashSet<>();
+        Map<Vertex<V>, Edge<E>> forest = new java.util.HashMap<>();
+        bfs(g, s, known, forest);
+        return forest;
+    }
+
+    public static <V, E> Map<Vertex<V>, Edge<E>> DFS(GraphADT<V, E> g, Vertex<V> s) {
+        Set<Vertex<V>> known = new java.util.HashSet<>();
+        Map<Vertex<V>, Edge<E>> forest = new java.util.HashMap<>();
+        dfs(g, s, known, forest);
+        return forest;
+    }
+    
 }

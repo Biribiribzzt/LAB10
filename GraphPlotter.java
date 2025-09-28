@@ -40,7 +40,7 @@ public class GraphPlotter extends JPanel {
         double minX = Collections.min(xData);
         double maxX = Collections.max(xData);
         double minY = 0; // Start y-axis at 0 for accuracy
-        double maxY = 10; // End y-axis at 100 for accuracy %
+        double maxY = 5; // End y-axis at 100 for accuracy %
 
         double xScale = ((double) getWidth() - 2 * padding - labelPadding) / (maxX - minX);
         double yScale = ((double) getHeight() - 2 * padding - labelPadding) / (maxY - minY);
