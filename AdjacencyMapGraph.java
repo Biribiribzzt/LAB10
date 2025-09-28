@@ -1,6 +1,9 @@
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Queue;
+import java.util.Set;
+import java.util.LinkedList;
 
 
 public class AdjacencyMapGraph<V, E> implements GraphADT<V, E> {
@@ -223,5 +226,60 @@ public class AdjacencyMapGraph<V, E> implements GraphADT<V, E> {
             throw new IllegalArgumentException("Edge not found");
         }
         return ends;
+    }
+
+    /**
+     * Performs a depth-first search traversal of the graph.
+     * @param g The graph to traverse.
+     * @param u The starting vertex for the traversal.
+     * @param known A set of visited vertices.
+     * @param forest A map to store the discovery edges.
+     */
+    public static <V, E> void dfs(GraphADT<V, E> g, Vertex<V> u, Set<Vertex<V>> known, Map<Vertex<V>, Edge<E>> forest) {
+        known.add(u); // Mark u as visited
+        // For each outgoing edge 'e' from 'u':
+        for (Edge<E> e : g.outgoingEdges(u)) {
+            // 1. Get the opposite vertex 'v'.
+            Vertex<V> v = g.opposite(u, e);
+            // 2. If 'v' has not been visited:
+            if (!known.contains(v)) {
+                // a. Add the edge 'e' to the forest (this is a discovery edge).
+                forest.put(v, e);
+                // b. Make a recursive call: dfs(g, v, known, forest).
+                dfs(g, v, known, forest);
+            }
+        }
+    }
+
+    /**
+     * Performs a breadth-first search traversal of the graph.
+     * @param g The graph to traverse.
+     * @param s The source vertex for the traversal.
+     * @param known A set of visited vertices.
+     * @param forest A map to store the discovery edges.
+     */
+    public static <V, E> void bfs(GraphADT<V, E> g, Vertex<V> s, Set<Vertex<V>> known,  Map<Vertex<V>, Edge<E>> forest) {
+        Queue<Vertex<V>> queue = new LinkedList<>();
+        known.add(s);
+        queue.add(s);
+        // While the queue is not empty:
+        while (!queue.isEmpty()) {
+            // 1. Dequeue a vertex 'u'.
+            Vertex<V> u = queue.poll();
+            // 2. For each outgoing edge 'e' from 'u':
+            for (Edge<E> e : g.outgoingEdges(u)) {
+                // a. Get the opposite vertex 'v'.
+                Vertex<V> v = g.opposite(u, e);
+                // b. If 'v' has not been visited:
+                if (!known.contains(v)) {
+                    // i. Mark 'v' as known.
+                    known.add(v);
+                    // ii. Add 'e' to the forest.
+                    forest.put(v, e);
+                    // iii. Enqueue 'v'.
+                    queue.add(v);
+                }
+            }
+        }
     }
 }
